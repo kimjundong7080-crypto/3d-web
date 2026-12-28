@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>박스 파라메트릭 웹 데모 M1</title>
+<style>
+  :root {
+    --bg: #f3f6f9; --panel: #fff; --line: #d8e0e8; --text: #1e2935;
+    --muted: #667787; --blue: #1769aa; --blueSoft: #e8f2f9;
+    --warn: #8a5a00; --warnSoft: #fff5dc; --green: #177245; --greenSoft: #e7f4ec;
+    --shadow: 0 8px 24px rgba(20,35,55,.08);
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font-family: system-ui,-apple-system,"Segoe UI","Noto Sans KR",sans-serif; }
+  header { padding:15px 20px; background:#17324d; color:#fff; display:flex; justify-content:space-between; gap:14px; flex-wrap:wrap; }
+  header h1 { font-size:18px; margin:0; }
+  header p { margin:4px 0 0; font-size:12px; opacity:.82; }
+  .pill { background:rgba(255,255,255,.14); border:1px solid rgba(255,255,255,.25); border-radius:999px; padding:6px 12px; font-size:12px; white-space:nowrap; }
+  main { padding:16px; display:grid; grid-template-columns:330px 1fr; gap:16px; }
+  @media (max-width:980px){ main{grid-template-columns:1fr;} }
+  .panel { background:var(--panel); border:1px solid var(--line); border-radius:14px; box-shadow:var(--shadow); padding:16px; }
+  h2 { font-size:14px; margin:0 0 12px; padding-bottom:10px; border-bottom:1px solid var(--line); }
+  .field { margin-bottom:13px; }
+  .field label { display:flex; justify-content:space-between; gap:10px; font-size:12px; color:var(--muted); margin-bottom:5px; }
+  .field label b { color:var(--text); }
+  input[type=number], select { width:100%; border:1px solid var(--line); border-radius:9px; padding:8px 10px; font-size:13px; background:#fff; }
+  input[type=range] { width:100%; }
+  .row { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .buttons { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:12px; }
+  button { border:1px solid var(--line); background:#fff; color:var(--text); border-radius:10px; padding:9px 10px; font-size:12px; cursor:pointer; }
+  button.primary { background:var(--blue); border-color:var(--blue); color:#fff; }
+  button:disabled { opacity:.45; cursor:not-allowed; }
+  .notice { background:var(--warnSoft); color:var(--warn); border:1px solid #efd69b; border-radius:10px; padding:10px 12px; font-size:12px; line-height:1.55; margin:12px 0; }
+  .readout { background:#f7f9fb; border:1px solid var(--line); border-radius:10px; padding:10px 12px; font-size:12px; line-height:1.8; }
+  .readout b { color:var(--blue); }
+  .center { display:flex; flex-direction:column; gap:14px; min-width:0; }
+  .toolbar { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+  .toolbar .hint { font-size:12px; color:var(--muted); margin-left:auto; }
+  #viewport { height:430px; border:1px solid var(--line); border-radius:14px; background:linear-gradient(180deg,#fbfdff,#e9eff5); overflow:hidden; position:relative; }
+  #viewport canvas { display:block; }
+  .tag { position:absolute; left:12px; bottom:10px; background:rgba(255,255,255,.88); border:1px solid var(--line); border-radius:9px; padding:6px 10px; font-size:11px; color:var(--muted); }
+  .drawings { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+  @media (max-width:980px){ .drawings{grid-template-columns:1fr;} }
+  .card h3 { margin:0 0 8px; font-size:13px; }
+  svg { width:100%; height:220px; background:#fcfdfe; border:1px solid var(--line); border-radius:10px; }
+  .roadmap { margin-top:14px; display:grid; grid-template-columns:repeat(4,1fr); gap:10px; }
+  @media (max-width:980px){ .roadmap{grid-template-columns:1fr 1fr;} }
+  .step { border:1px solid var(--line); border-radius:12px; padding:11px; background:#fff; font-size:12px; }
+  .step .n { display:inline-flex; width:22px; height:22px; align-items:center; justify-content:center; border-radius:50%; background:var(--blueSoft); color:var(--blue); font-weight:700; font-size:11px; margin-bottom:8px; }
+  .step.done .n { background:var(--greenSoft); color:var(--green); }
+  .step.wait .n { background:var(--warnSoft); color:var(--warn); }
+  .step b { display:block; margin-bottom:4px; }
+  .step span { color:var(--muted); line-height:1.45; }
+  .filebox { border:1px dashed #b9c8d6; border-radius:10px; padding:10px; text-align:center; font-size:12px; color:var(--muted); margin-bottom:12px; }
+  .filebox input { display:none; }
+  .filebox label { cursor:pointer; color:var(--blue); font-weight:600; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>박스 파라메트릭 웹 데모 · M1</h1>
+    <p>치수 입력 → 3D 형상 + 2D 도면 동시 갱신 / 단위: mm</p>
+  </div>
+  <div class="pill">정적 UI 목업 · 정밀 SOLID 아님</div>
+</header>
+
+<main>
+  <!-- ===== 입력 패널 ===== -->
+  <aside class="panel">
+    <h2>치수 입력</h2>
+
+    <div class="filebox">
+      <label for="fileInput">3D 파일 불러오기 (.stl / .glb / .gltf)</label>
+      <input id="fileInput" type="file" accept=".stl,.glb,.gltf" />
+      <div id="fileName" style="margin-top:8px;">불러온 파일이 없습니다</div>
+    </div>
+
+    <div class="field">
+      <label><span>가로 길이 X</span><b id="xLabel">80 mm</b></label>
+      <input id="xRange" type="range" min="20" max="220" step="1" value="80" />
+      <input id="xNum" type="number" min="10" max="400" step="1" value="80" />
+    </div>
+    <div class="field">
+      <label><span>깊이 Z</span><b id="zLabel">45 mm</b></label>
+      <input id="zRange" type="range" min="15" max="180" step="1" value="45" />
+      <input id="zNum" type="number" min="10" max="400" step="1" value="45" />
+    </div>
+    <div class="field">
+      <label><span>높이 Y</span><b id="yLabel">30 mm</b></label>
+      <input id="yRange" type="range" min="8" max="120" step="1" value="30" />
+      <input id="yNum" type="number" min="5" max="300" step="1" value="30" />
+    </div>
+
+    <div class="buttons">
+      <button class="primary" id="applyBtn">치수 반영</button>
+      <button id="resetBtn">초기화</button>
+      <button id="jsonBtn">파라미터 JSON 저장</button>
+      <button id="builtinBtn">내장 박스로 복귀</button>
+      <button disabled title="M3: OCCT/CadQuery 연동 후 활성화">STEP 생성</button>
+      <button disabled title="M3: 경량 웹 표시 파일 연동 후 활성화">GLB 내보내기</button>
+    </div>
+
+    <div class="notice">
+      M1은 <b>화면 치수 흐름 검증용 목업</b>입니다. 3D는 표시용 근사 박스이며 제조용 정밀 SOLID(STEP)가 아닙니다. 불러온 메시 파일은 현재 크기만 표시하고 치수 파라메터로 편집하지 않습니다.
+    </div>
+
+    <h2>상태</h2>
+    <div class="readout">
+      <div><span>모드: </span><b id="modeText">내장 박스</b></div>
+      <div><span>외형: </span><b id="sizeText">80 × 45 × 30 mm</b></div>
+      <div><span>근사 체적: </span><b id="volText">—</b></div>
+      <div><span>불러온 파일 크기: </span><b id="importText">—</b></div>
+    </div>
+  </aside>
+
+  <!-- ===== 3D + 2D ===== -->
+  <section class="center">
+    <div class="panel toolbar">
+      <button data-view="iso">등각도</button>
+      <button data-view="front">정면</button>
+      <button data-view="top">평면</button>
+      <button data-view="right">측면</button>
+      <span class="hint">드래그: 회전 · 휠: 확대/축소</span>
+    </div>
+
+    <div id="viewport"><div class="tag">3D 실시간 미리보기</div></div>
+
+    <div class="drawings">
+      <div class="panel card">
+        <h3>상면도 Top (X × Z)</h3>
+        <svg id="topSvg" viewBox="0 0 320 220"></svg>
+      </div>
+      <div class="panel card">
+        <h3>정면도 Front (X × Y)</h3>
+        <svg id="frontSvg" viewBox="0 0 320 220"></svg>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>개발 로드맵</h2>
+      <div class="roadmap">
+        <div class="step done"><span class="n">1</span><b>치수 폼 + 3D/2D</b><span>입력 값으로 박스와 도면 갱신, JSON 저장</span></div>
+        <div class="step wait"><span class="n">2</span><b>서비스 구조</b><span>프론트 분리, 파라미터 API, 재생성 큐</span></div>
+        <div class="step wait"><span class="n">3</span><b>솔리드 커널</b><span>CadQuery/build123d 또는 FreeCAD headless, STEP/GLB</span></div>
+        <div class="step wait"><span class="n">4</span><b>부품 피처·제도</b><span>구멍/필렛, 파라미터 식, PDF/DXF 치수도</span></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://fastly.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://fastly.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+<script type="module">
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { STLLoader } from "three/addons/loaders/STLLoader.js";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+
+const state = { x: 80, z: 45, y: 30, mode: "builtin", importedSize: null };
+const defaults = { x: 80, z: 45, y: 30 };
+
+const viewport = document.getElementById("viewport");
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xf3f7fa);
+const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 6000);
+function webglAvailable() {
+  try {
+    const test = document.createElement("canvas");
+    return !!(test.getContext("webgl2") || test.getContext("webgl"));
+  } catch (e) { return false; }
+}
+let renderer = null;
+if (webglAvailable()) {
+  try {
+    renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    viewport.appendChild(renderer.domElement);
+  } catch (err) { renderer = null; }
+}
+if (!renderer) {
+  const fallback = document.createElement("div");
+  fallback.className = "tag";
+  fallback.style.cssText = "top:12px;bottom:auto;left:12px;right:12px;line-height:1.6;padding:12px;";
+  fallback.textContent = "이 환경은 WebGL을 지원하지 않아 3D 캔버스를 띄울 수 없습니다. 치수 폼과 2D 도면은 계속 사용할 수 있으며, 배포 환경에서 3D가 표시됩니다.";
+  viewport.appendChild(fallback);
+}
+
+const controls = new OrbitControls(camera, renderer ? renderer.domElement : viewport);
+controls.enableDamping = true;
+
+scene.add(new THREE.HemisphereLight(0xffffff, 0x9aa8b8, 0.9));
+const key = new THREE.DirectionalLight(0xffffff, 1.0);
+key.position.set(140, 220, 120);
+scene.add(key);
+const fill = new THREE.DirectionalLight(0xdde9f5, 0.35);
+fill.position.set(-140, 90, -140);
+scene.add(fill);
+
+const grid = new THREE.GridHelper(280, 28, 0xb8c4cf, 0xdde4ea);
+grid.position.y = -0.5;
+scene.add(grid);
+const axes = new THREE.AxesHelper(48);
+axes.position.y = -0.4;
+scene.add(axes);
+
+let modelGroup = null;
+
+function disposeGroup(group) {
+  if (!group) return;
+  group.traverse((o) => {
+    if (o.geometry) o.geometry.dispose();
+    if (o.material) {
+      const arr = Array.isArray(o.material) ? o.material : [o.material];
+      arr.forEach((m) => m.dispose());
+    }
+  });
+  scene.remove(group);
+}
+
+function buildBox() {
+  disposeGroup(modelGroup);
+  modelGroup = new THREE.Group();
+  const geo = new THREE.BoxGeometry(state.x, state.y, state.z);
+  const mat = new THREE.MeshStandardMaterial({ color: 0x8fb4cf, roughness: 0.58, metalness: 0.1 });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.position.y = state.y / 2;
+  modelGroup.add(mesh);
+  const edges = new THREE.LineSegments(
+    new THREE.EdgesGeometry(geo),
+    new THREE.LineBasicMaterial({ color: 0x2f5873 })
+  );
+  edges.position.copy(mesh.position);
+  modelGroup.add(edges);
+  scene.add(modelGroup);
+  controls.target.set(0, state.y / 2, 0);
+}
+
+function cameraPreset(name) {
+  const d = Math.max(180, Math.max(state.x, state.z, state.y) * 2.2);
+  const t = new THREE.Vector3(0, state.mode === "builtin" ? state.y / 2 : 0, 0);
+  controls.target.copy(t);
+  if (name === "front") camera.position.set(t.x, t.y, d);
+  else if (name === "top") camera.position.set(t.x, d, t.z + 0.01);
+  else if (name === "right") camera.position.set(d, t.y + 20, t.z);
+  else camera.position.set(d * 0.75, d * 0.55, d * 0.75);
+  controls.update();
+}
+
+const $ = (id) => document.getElementById(id);
+
+function syncInputs() {
+  ["x", "z", "y"].forEach((k) => {
+    $(`${k}Range`).value = state[k];
+    $(`${k}Num`).value = state[k];
+    $(`${k}Label`).textContent = state[k] + " mm";
+  });
+  $("sizeText").textContent = `${state.x} × ${state.z} × ${state.y} mm`;
+  const vol = state.x * state.z * state.y;
+  $("volText").textContent = vol.toLocaleString("ko-KR", { maximumFractionDigits: 1 }) + " mm³ (근삿값)";
+}
+
+function readInputs() {
+  state.x = Number($("xNum").value) || defaults.x;
+  state.z = Number($("zNum").value) || defaults.z;
+  state.y = Number($("yNum").value) || defaults.y;
+  state.x = Math.min(400, Math.max(10, state.x));
+  state.z = Math.min(400, Math.max(10, state.z));
+  state.y = Math.min(300, Math.max(5, state.y));
+  syncInputs();
+}
+
+["x", "z", "y"].forEach((k) => {
+  $(`${k}Range`).addEventListener("input", (e) => {
+    state[k] = Number(e.target.value);
+    $(`${k}Num`).value = state[k];
+    afterParamChange();
+  });
+  $(`${k}Num`).addEventListener("change", () => {
+    readInputs();
+    afterParamChange();
+  });
+});
+
+function afterParamChange() {
+  if (state.mode === "builtin") buildBox();
+  syncInputs();
+  drawTop();
+  drawFront();
+}
+
+function svgEl(tag, attrs, parent) {
+  const el = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  Object.entries(attrs || {}).forEach(([k, v]) => el.setAttribute(k, v));
+  if (parent) parent.appendChild(el);
+  return el;
+}
+
+function drawDimLine(svg, x1, y1, x2, y2, label, vertical) {
+  svgEl("line", { x1, y1, x2, y2, stroke: "#315873", "stroke-width": 1.2, "marker-start": "url(#arrow)", "marker-end": "url(#arrow)" }, svg);
+  const midX = (x1 + x2) / 2, midY = (y1 + y2) / 2;
+  const t = svgEl("text", {
+    x: vertical ? midX - 8 : midX,
+    y: vertical ? midY : midY - 8,
+    "text-anchor": vertical ? "end" : "middle",
+    fill: "#1e2935",
+    "font-size": 12
+  }, svg);
+  t.textContent = label;
+}
+
+function drawTop() {
+  const svg = $("topSvg");
+  svg.innerHTML = `
+    <defs>
+      <marker id="arrow" markerWidth="8" markerHeight="8" refX="4" refY="4" orient="auto">
+        <path d="M0,0 L8,4 L0,8 Z" fill="#315873"></path>
+      </marker>
+    </defs>`;
+  const m = 34, w = 320 - m * 2, h = 220 - m * 2;
+  const s = Math.min(w / state.x, h / state.z, 3);
+  const pw = state.x * s, ph = state.z * s;
+  const ox = (320 - pw) / 2, oy = 52 + (h - ph) / 2;
+  svgEl("rect", { x: ox, y: oy, width: pw, height: ph, fill: "#e8f2f9", stroke: "#315873", "stroke-width": 1.4 }, svg);
+  drawDimLine(svg, ox, oy + ph + 22, ox + pw, oy + ph + 22, `X ${state.x} mm`, false);
+  drawDimLine(svg, ox + pw + 22, oy, ox + pw + 22, oy + ph, `Z ${state.z} mm`, true);
+}
+
+function drawFront() {
+  const svg = $("frontSvg");
+  svg.innerHTML = `
+    <defs>
+      <marker id="arrow" markerWidth="8" markerHeight="8" refX="4" refY="4" orient="auto">
+        <path d="M0,0 L8,4 L0,8 Z" fill="#315873"></path>
+      </marker>
+    </defs>`;
+  const m = 38, w = 320 - m * 2, h = 220 - m * 2;
+  const s = Math.min(w / state.x, h / state.y, 3);
+  const pw = state.x * s, ph = state.y * s;
+  const ox = 52 + (w - pw) / 2, oy = 34 + (h - ph) / 2;
+  svgEl("rect", { x: ox, y: oy, width: pw, height: ph, fill: "#e8f2f9", stroke: "#315873", "stroke-width": 1.4 }, svg);
+  drawDimLine(svg, ox, oy + ph + 22, ox + pw, oy + ph + 22, `X ${state.x} mm`, false);
+  drawDimLine(svg, ox - 22, oy, ox - 22, oy + ph, `Y ${state.y} mm`, true);
+}
+
+function loadFile(file) {
+  if (!file) return;
+  $("fileName").textContent = file.name;
+  const url = URL.createObjectURL(file);
+  const ext = file.name.split(".").pop().toLowerCase();
+  const onLoad = (object) => {
+    disposeGroup(modelGroup);
+    modelGroup = object.isObject3D ? object : new THREE.Mesh(object, new THREE.MeshStandardMaterial({ color: 0x8fb4cf, roughness: 0.6 }));
+    const box = new THREE.Box3().setFromObject(modelGroup);
+    const size = box.getSize(new THREE.Vector3());
+    state.mode = "imported";
+    state.importedSize = size;
+    $("modeText").textContent = "불러온 메시";
+    $("importText").textContent = `${size.x.toFixed(1)} × ${size.z.toFixed(1)} × ${size.y.toFixed(1)} mm (참고값)`;
+    $("sizeText").textContent = `${size.x.toFixed(1)} × ${size.z.toFixed(1)} × ${size.y.toFixed(1)} mm`;
+    const center = box.getCenter(new THREE.Vector3());
+    modelGroup.position.sub(center);
+    scene.add(modelGroup);
+    controls.target.set(0, 0, 0);
+    camera.position.set(160, 120, 160);
+    controls.update();
+    URL.revokeObjectURL(url);
+  };
+  if (ext === "stl") new STLLoader().load(url, onLoad);
+  else if (ext === "glb" || ext === "gltf") new GLTFLoader().load(url, onLoad);
+  else $("fileName").textContent = "지원 형식: .stl .glb .gltf";
+}
+
+$("fileInput").addEventListener("change", (e) => loadFile(e.target.files[0]));
+$("applyBtn").addEventListener("click", () => { readInputs(); afterParamChange(); });
+$("resetBtn").addEventListener("click", () => {
+  Object.assign(state, defaults);
+  state.mode = "builtin";
+  $("fileName").textContent = "불러온 파일이 없습니다";
+  $("importText").textContent = "—";
+  $("modeText").textContent = "내장 박스";
+  afterParamChange();
+  cameraPreset("iso");
+});
+$("builtinBtn").addEventListener("click", () => {
+  state.mode = "builtin";
+  $("modeText").textContent = "내장 박스";
+  afterParamChange();
+  cameraPreset("iso");
+});
+$("jsonBtn").addEventListener("click", () => {
+  const payload = {
+    project: "parametric-box-m1",
+    units: "mm",
+    sourceMode: state.mode,
+    parameters: { lengthX: state.x, depthZ: state.z, heightY: state.y },
+    importFile: state.importedSize ? {
+      sizeX: +state.importedSize.x.toFixed(2),
+      sizeY: +state.importedSize.y.toFixed(2),
+      sizeZ: +state.importedSize.z.toFixed(2)
+    } : null,
+    plannedOutputs: { precisionSolid: "STEP", webView: "GLB/glTF", draft: "DXF/PDF" }
+  };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "box-parameters.json";
+  a.click();
+  URL.revokeObjectURL(a.href);
+});
+document.querySelectorAll("[data-view]").forEach((b) => b.addEventListener("click", () => cameraPreset(b.dataset.view)));
+
+function resize() {
+  if (!renderer) return;
+  const w = viewport.clientWidth, h = viewport.clientHeight;
+  renderer.setSize(w, h);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+}
+window.addEventListener("resize", resize);
+
+function animate() {
+  requestAnimationFrame(animate);
+  controls.update();
+  if (renderer) renderer.render(scene, camera);
+}
+
+readInputs();
+buildBox();
+drawTop();
+drawFront();
+cameraPreset("iso");
+resize();
+animate();
+</script>
+</body>
+</html>

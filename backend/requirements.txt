@@ -1,0 +1,4 @@
+fastapi==0.170.1
+uvicorn[standard]==0.58.0
+pydantic==2.14.4
+ezdwg==0.24.0
