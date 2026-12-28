@@ -124,34 +124,19 @@ export default function App() {
       }
     }
     if (loaded.length === 0) return;
-    // decide layout: if parts are all near the origin (typical single-part exports),
-    // spread them side-by-side; otherwise keep their original relative positions.
-    const allNearOrigin = loaded.every((l) => l.center.length() < 1e-3);
+    // keep the original relative positions (assembly stays assembled)
     const group = new THREE.Group();
     const list: { name: string; size: string }[] = [];
-    if (allNearOrigin) {
-      let xOff = 0;
-      for (const l of loaded) {
-        const c = l.center.clone();
-        l.obj.position.sub(c);
-        l.obj.position.x += xOff;
-        xOff += l.size.x + 20;
-        group.add(l.obj);
-        list.push({ name: l.name, size: `${l.size.x.toFixed(1)} × ${l.size.z.toFixed(1)} × ${l.size.y.toFixed(1)} mm` });
-      }
-    } else {
-      // keep relative positions; center the whole assembly
-      const combined = new THREE.Box3();
-      for (const l of loaded) {
-        const b = new THREE.Box3().setFromObject(l.obj);
-        combined.union(b);
-      }
-      const c = combined.getCenter(new THREE.Vector3());
-      for (const l of loaded) {
-        l.obj.position.sub(c);
-        group.add(l.obj);
-        list.push({ name: l.name, size: `${l.size.x.toFixed(1)} × ${l.size.z.toFixed(1)} × ${l.size.y.toFixed(1)} mm` });
-      }
+    const combined = new THREE.Box3();
+    for (const l of loaded) {
+      const b = new THREE.Box3().setFromObject(l.obj);
+      combined.union(b);
+    }
+    const c = combined.getCenter(new THREE.Vector3());
+    for (const l of loaded) {
+      l.obj.position.sub(c);
+      group.add(l.obj);
+      list.push({ name: l.name, size: `${l.size.x.toFixed(1)} × ${l.size.z.toFixed(1)} × ${l.size.y.toFixed(1)} mm` });
     }
     setImportedObject(group);
     setPartList(list);
