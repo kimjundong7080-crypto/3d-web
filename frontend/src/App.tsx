@@ -91,33 +91,79 @@ export default function App() {
       }
     });
 
-  const handleFiles = async (files: FileList | null) => {
-    if (!files || files.length === 0) return;
-    const group = new THREE.Group();
-    const list: { name: string; size: string }[] = [];
-    let xOff = 0;
-    for (const file of Array.from(files)) {
+  const processFiles = async (files: File[]) => {
+    if (files.length === 0) return;
+    const loaded: { obj: THREE.Object3D; size: THREE.Vector3; center: THREE.Vector3; name: string }[] = [];
+    const palette = [0x8fb4cf, 0xe09f7d, 0x9bc78a, 0xc9a8e0, 0xe6c97a, 0x7dc4c4];
+    let colorIdx = 0;
+    for (const file of files) {
+      if (file.size === 0) {
+        setError(`${file.name}: 빈 파일입니다.`);
+        continue;
+      }
       try {
         const obj = await loadFileToMesh(file);
         const box = new THREE.Box3().setFromObject(obj);
         const size = box.getSize(new THREE.Vector3());
         const center = box.getCenter(new THREE.Vector3());
-        obj.position.sub(center);
-        obj.position.x += xOff;
-        xOff += size.x + 20;
-        group.add(obj);
-        list.push({ name: file.name, size: `${size.x.toFixed(1)} × ${size.z.toFixed(1)} × ${size.y.toFixed(1)} mm` });
+        if (size.x === 0 && size.y === 0 && size.z === 0) {
+          setError(`${file.name}: geometry가 비어 있습니다.`);
+          continue;
+        }
+        const color = palette[colorIdx % palette.length];
+        colorIdx++;
+        obj.traverse((child) => {
+          if ((child as THREE.Mesh).isMesh) {
+            const m = (child as THREE.Mesh).material as THREE.MeshStandardMaterial;
+            if (m && "color" in m) m.color.setHex(color);
+          }
+        });
+        loaded.push({ obj, size, center, name: file.name });
       } catch (e) {
         setError(e instanceof Error ? e.message : String(e));
       }
     }
-    if (list.length === 0) return;
+    if (loaded.length === 0) return;
+    // decide layout: if parts are all near the origin (typical single-part exports),
+    // spread them side-by-side; otherwise keep their original relative positions.
+    const allNearOrigin = loaded.every((l) => l.center.length() < 1e-3);
+    const group = new THREE.Group();
+    const list: { name: string; size: string }[] = [];
+    if (allNearOrigin) {
+      let xOff = 0;
+      for (const l of loaded) {
+        const c = l.center.clone();
+        l.obj.position.sub(c);
+        l.obj.position.x += xOff;
+        xOff += l.size.x + 20;
+        group.add(l.obj);
+        list.push({ name: l.name, size: `${l.size.x.toFixed(1)} × ${l.size.z.toFixed(1)} × ${l.size.y.toFixed(1)} mm` });
+      }
+    } else {
+      // keep relative positions; center the whole assembly
+      const combined = new THREE.Box3();
+      for (const l of loaded) {
+        const b = new THREE.Box3().setFromObject(l.obj);
+        combined.union(b);
+      }
+      const c = combined.getCenter(new THREE.Vector3());
+      for (const l of loaded) {
+        l.obj.position.sub(c);
+        group.add(l.obj);
+        list.push({ name: l.name, size: `${l.size.x.toFixed(1)} × ${l.size.z.toFixed(1)} × ${l.size.y.toFixed(1)} mm` });
+      }
+    }
     setImportedObject(group);
     setPartList(list);
     setImportName(`${list.length}개 파트 (어셈블리)`);
-    setImportText(list.map((p) => p.size).join(" | "));
+    setImportText(`${list.length}개 파트`);
     setMode("imported");
     setMessage(`어셈블리 로드 완료: ${list.length}개 파트`);
+  };
+
+  const handleFiles = async (files: FileList | null) => {
+    if (!files || files.length === 0) return;
+    await processFiles(Array.from(files));
   };
 
   const reset = () => {

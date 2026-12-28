@@ -12,7 +12,7 @@ type Props = {
 
 export default function Viewer3D({ params, mode, importedObject, viewPreset }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
-  const stateRef = useRef({ renderer: null as THREE.WebGLRenderer | null, scene: null as THREE.Scene | null, camera: null as THREE.PerspectiveCamera | null, controls: null as OrbitControls | null, modelGroup: null as THREE.Group | null, raf: 0 });
+  const stateRef = useRef({ renderer: null as THREE.WebGLRenderer | null, scene: null as THREE.Scene | null, camera: null as THREE.PerspectiveCamera | null, controls: null as OrbitControls | null, modelGroup: null as THREE.Group | null, raf: 0, fitRadius: 0 });
 
   useEffect(() => {
     const container = containerRef.current;
@@ -125,6 +125,8 @@ export default function Viewer3D({ params, mode, importedObject, viewPreset }: P
       obj.position.sub(center);
       scene.add(obj);
       st.modelGroup = obj as unknown as THREE.Group;
+      const sphere = box.getBoundingSphere(new THREE.Sphere());
+      st.fitRadius = sphere.radius;
       if (st.controls) st.controls.target.set(0, 0, 0);
     }
 
@@ -139,7 +141,8 @@ export default function Viewer3D({ params, mode, importedObject, viewPreset }: P
   useEffect(() => {
     const st = stateRef.current;
     if (!st.camera || !st.controls) return;
-    const d = Math.max(180, Math.max(params.lengthX, params.depthZ, params.heightY) * 2.2);
+    const base = mode === "builtin-box" ? Math.max(params.lengthX, params.depthZ, params.heightY) : Math.max(st.fitRadius * 2, 10);
+    const d = Math.max(180, base * 2.2);
     const ty = mode === "builtin-box" ? params.heightY / 2 : 0;
     const t = new THREE.Vector3(0, ty, 0);
     st.controls.target.copy(t);
@@ -149,7 +152,7 @@ export default function Viewer3D({ params, mode, importedObject, viewPreset }: P
     else if (viewPreset === "right") cam.position.set(d, t.y + 20, t.z);
     else cam.position.set(d * 0.75, d * 0.55, d * 0.75);
     st.controls.update();
-  }, [viewPreset]);
+  }, [viewPreset, importedObject, mode]);
 
   return <div ref={containerRef} style={{ width: "100%", height: "430px", border: "1px solid #d8e0e8", borderRadius: 14, background: "linear-gradient(180deg,#fbfdff,#e9eff5)", overflow: "hidden", position: "relative" }} />;
 }
