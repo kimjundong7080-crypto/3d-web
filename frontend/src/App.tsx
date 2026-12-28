@@ -25,6 +25,8 @@ export default function App() {
   const [importName, setImportName] = useState<string>("불러온 파일이 없습니다");
   const [importText, setImportText] = useState<string>("—");
   const [partList, setPartList] = useState<{ name: string; size: string }[]>([]);
+  const [selectedPart, setSelectedPart] = useState<string | null>(null);
+  const [partScales, setPartScales] = useState<Record<string, { x: number; y: number; z: number }>>({});
 
   const debounceRef = useRef<number | null>(null);
   const paramsRef = useRef(params);
@@ -118,6 +120,7 @@ export default function App() {
             if (m && "color" in m) m.color.setHex(color);
           }
         });
+        (obj as any).userData = { ...(obj as any).userData, partName: file.name };
         loaded.push({ obj, size, center, name: file.name });
       } catch (e) {
         setError(e instanceof Error ? e.message : String(e));
@@ -138,6 +141,10 @@ export default function App() {
       group.add(l.obj);
       list.push({ name: l.name, size: `${l.size.x.toFixed(1)} × ${l.size.z.toFixed(1)} × ${l.size.y.toFixed(1)} mm` });
     }
+    const scales: Record<string, { x: number; y: number; z: number }> = {};
+    for (const l of loaded) scales[l.name] = { x: 1, y: 1, z: 1 };
+    setPartScales(scales);
+    setSelectedPart(null);
     setImportedObject(group);
     setPartList(list);
     setImportName(`${list.length}개 파트 (어셈블리)`);
@@ -156,6 +163,8 @@ export default function App() {
     setMode("builtin-box");
     setImportedObject(null);
     setPartList([]);
+    setSelectedPart(null);
+    setPartScales({});
     setImportName("불러온 파일이 없습니다");
     setImportText("—");
     setMessage("초기화 완료");
@@ -223,6 +232,34 @@ export default function App() {
             <div style={{ marginTop: 8 }}>{importName}</div>
           </div>
 
+          {selectedPart && (
+            <div style={{ border: "1px solid #d8e0e8", borderRadius: 10, padding: 10, marginBottom: 12, fontSize: 12 }}>
+              <b>선택된 파트: {selectedPart}</b>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 6, marginTop: 8 }}>
+                {(["x", "y", "z"] as const).map((axis) => (
+                  <label key={axis}>
+                    {axis.toUpperCase()} 배율
+                    <input
+                      type="number"
+                      step="0.1"
+                      min="0.1"
+                      value={partScales[selectedPart]?.[axis] ?? 1}
+                      onChange={(e) => {
+                        const v = Number(e.target.value);
+                        setPartScales((prev) => ({
+                          ...prev,
+                          [selectedPart]: { ...(prev[selectedPart] ?? { x: 1, y: 1, z: 1 }), [axis]: v },
+                        }));
+                      }}
+                      style={{ width: "100%" }}
+                    />
+                  </label>
+                ))}
+              </div>
+            </div>
+          )}
+
+
           {partList.length > 0 && (
             <div style={{ border: "1px solid #d8e0e8", borderRadius: 10, padding: 10, marginBottom: 12, fontSize: 12 }}>
               <b>어셈블리 파트 목록</b>
@@ -288,7 +325,7 @@ export default function App() {
             <span style={{ fontSize: 12, color: "#667787", marginLeft: "auto" }}>드래그: 회전 · 휠: 확대/축소</span>
           </div>
 
-          <Viewer3D params={params} mode={mode} importedObject={importedObject} viewPreset={viewPreset} />
+                     <Viewer3D params={params} mode={mode} importedObject={importedObject} viewPreset={viewPreset} onPartClick={setSelectedPart} partScales={partScales} />
 
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14 }}>
             <div style={{ background: "#fff", border: "1px solid #d8e0e8", borderRadius: 14, boxShadow: "0 8px 24px rgba(20,35,55,.08)", padding: 16 }}>

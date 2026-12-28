@@ -8,11 +8,15 @@ type Props = {
   mode: SourceMode;
   importedObject: THREE.Object3D | null;
   viewPreset: string;
+  onPartClick?: (name: string) => void;
+  partScales?: Record<string, { x: number; y: number; z: number }>;
 };
 
-export default function Viewer3D({ params, mode, importedObject, viewPreset }: Props) {
+export default function Viewer3D({ params, mode, importedObject, viewPreset, onPartClick, partScales }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const stateRef = useRef({ renderer: null as THREE.WebGLRenderer | null, scene: null as THREE.Scene | null, camera: null as THREE.PerspectiveCamera | null, controls: null as OrbitControls | null, modelGroup: null as THREE.Group | null, raf: 0, fitRadius: 0 });
+  const onPartClickRef = useRef(onPartClick);
+  onPartClickRef.current = onPartClick;
 
   useEffect(() => {
     const container = containerRef.current;
@@ -64,6 +68,26 @@ export default function Viewer3D({ params, mode, importedObject, viewPreset }: P
     resize();
     window.addEventListener("resize", resize);
 
+    const raycaster = new THREE.Raycaster();
+    const mouse = new THREE.Vector2();
+    function handleClick(ev: MouseEvent) {
+      const s = stateRef.current;
+      if (!s.renderer || !s.camera || !s.modelGroup) return;
+      const rect = s.renderer.domElement.getBoundingClientRect();
+      mouse.x = ((ev.clientX - rect.left) / rect.width) * 2 - 1;
+      mouse.y = -((ev.clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(mouse, s.camera);
+      const hits = raycaster.intersectObjects(s.modelGroup.children, true);
+      if (hits.length) {
+        let obj: THREE.Object3D | null = hits[0].object;
+        while (obj && obj.parent && obj.parent !== s.modelGroup && !obj.userData?.partName) obj = obj.parent;
+        const name = obj?.userData?.partName;
+        console.log('resolved part', name);
+        if (name) onPartClickRef.current?.(name);
+      }
+    }
+    renderer?.domElement.addEventListener("click", handleClick);
+
     function animate() {
       st.raf = requestAnimationFrame(animate);
       controls.update();
@@ -73,6 +97,7 @@ export default function Viewer3D({ params, mode, importedObject, viewPreset }: P
 
     return () => {
       cancelAnimationFrame(st.raf);
+      renderer?.domElement.removeEventListener("click", handleClick);
       window.removeEventListener("resize", resize);
       controls.dispose();
       if (renderer) {
@@ -123,6 +148,16 @@ export default function Viewer3D({ params, mode, importedObject, viewPreset }: P
       const box = new THREE.Box3().setFromObject(obj);
       const center = box.getCenter(new THREE.Vector3());
       obj.position.sub(center);
+      // apply per-part scales
+      if (partScales) {
+        obj.children.forEach((child) => {
+          const name = (child as any).userData?.partName;
+          if (name && partScales[name]) {
+            const s = partScales[name];
+            child.scale.set(s.x, s.y, s.z);
+          }
+        });
+      }
       scene.add(obj);
       st.modelGroup = obj as unknown as THREE.Group;
       const sphere = box.getBoundingSphere(new THREE.Sphere());
@@ -135,7 +170,7 @@ export default function Viewer3D({ params, mode, importedObject, viewPreset }: P
       st.controls.target.set(0, ty, 0);
       // don't override camera on every param change; only initial-ish
     }
-  }, [params.lengthX, params.heightY, params.depthZ, mode, importedObject]);
+  }, [params.lengthX, params.heightY, params.depthZ, mode, importedObject, partScales]);
 
   // view preset
   useEffect(() => {
