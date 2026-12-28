@@ -14,6 +14,30 @@ import { regenerate, exportParams, exportDwg, defaultParams } from "./api";
 
 const VIEW_PRESETS = ["iso", "front", "top", "right"] as const;
 
+type AssemblyJoint = { name: string; type: string; part1: string | null; part2: string | null };
+type AssemblyMeta = {
+  units: string;
+  center: [number, number, number];
+  parts: { name: string; file: string; color: number; size: number[] }[];
+  joints: AssemblyJoint[];
+  grounded: string | null;
+};
+
+// Move the STL geometry so its own bounding-box center is the local origin.
+// This makes per-part scaling happen around the part center, so parts stay joined.
+function recenterPart(obj: THREE.Object3D) {
+  const mesh = obj as THREE.Mesh;
+  if (!mesh.isMesh || !mesh.geometry || !mesh.geometry.getAttribute("position")) return;
+  mesh.updateMatrixWorld(true);
+  mesh.geometry.computeBoundingBox();
+  const gc = mesh.geometry.boundingBox!.getCenter(new THREE.Vector3());
+  const wc = gc.clone().applyMatrix4(mesh.matrixWorld);
+  mesh.geometry.translate(-gc.x, -gc.y, -gc.z);
+  const local = mesh.parent ? mesh.parent.worldToLocal(wc.clone()) : wc;
+  mesh.position.copy(local);
+  mesh.updateMatrixWorld(true);
+}
+
 export default function App() {
   const [params, setParams] = useState<Parameters>(DEFAULT_PARAMS);
   const [mode, setMode] = useState<SourceMode>("builtin-box");
@@ -27,6 +51,8 @@ export default function App() {
   const [partList, setPartList] = useState<{ name: string; size: string }[]>([]);
   const [selectedPart, setSelectedPart] = useState<string | null>(null);
   const [partScales, setPartScales] = useState<Record<string, { x: number; y: number; z: number }>>({});
+  const [joints, setJoints] = useState<AssemblyJoint[]>([]);
+  const [groundedPart, setGroundedPart] = useState<string | null>(null);
 
   const debounceRef = useRef<number | null>(null);
   const paramsRef = useRef(params);
@@ -132,6 +158,7 @@ export default function App() {
     const list: { name: string; size: string }[] = [];
     const combined = new THREE.Box3();
     for (const l of loaded) {
+      recenterPart(l.obj);
       const b = new THREE.Box3().setFromObject(l.obj);
       combined.union(b);
     }
@@ -145,12 +172,59 @@ export default function App() {
     for (const l of loaded) scales[l.name] = { x: 1, y: 1, z: 1 };
     setPartScales(scales);
     setSelectedPart(null);
+    setJoints([]);
+    setGroundedPart(null);
     setImportedObject(group);
     setPartList(list);
     setImportName(`${list.length}개 파트 (어셈블리)`);
     setImportText(`${list.length}개 파트`);
     setMode("imported");
     setMessage(`어셈블리 로드 완료: ${list.length}개 파트`);
+  };
+
+  // Reload the original FreeCAD assembly example: parts in original solved positions
+  // and the original joints (constraints) bound back to the assembly.
+  const loadBuiltInAssembly = async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await fetch("/assembly/assembly.json");
+      if (!res.ok) throw new Error(`assembly.json HTTP ${res.status}`);
+      const meta = (await res.json()) as AssemblyMeta;
+      const group = new THREE.Group();
+      const list: { name: string; size: string }[] = [];
+      const scales: Record<string, { x: number; y: number; z: number }> = {};
+      const center = new THREE.Vector3(meta.center[0], meta.center[1], meta.center[2]);
+      for (const p of meta.parts) {
+        const r = await fetch(`/assembly/${p.file}`);
+        if (!r.ok) throw new Error(`${p.file} HTTP ${r.status}`);
+        const buf = await r.arrayBuffer();
+        const geo = new STLLoader().parse(buf);
+        const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: p.color, roughness: 0.6 }));
+        mesh.userData = { partName: p.name };
+        geo.computeBoundingBox();
+        const gc = geo.boundingBox!.getCenter(new THREE.Vector3());
+        geo.translate(-gc.x, -gc.y, -gc.z);
+        mesh.position.set(gc.x - center.x, gc.y - center.y, gc.z - center.z);
+        group.add(mesh);
+        list.push({ name: p.name, size: `${p.size[0].toFixed(1)} × ${p.size[2].toFixed(1)} × ${p.size[1].toFixed(1)} mm` });
+        scales[p.name] = { x: 1, y: 1, z: 1 };
+      }
+      setPartScales(scales);
+      setSelectedPart(null);
+      setJoints(meta.joints);
+      setGroundedPart(meta.grounded);
+      setImportedObject(group);
+      setPartList(list);
+      setImportName(`${list.length}개 파트 (구속조건 결합)`);
+      setImportText(`${list.length}개 파트 · 구속조건 ${meta.joints.length}개`);
+      setMode("imported");
+      setMessage(`어셈블리 재로딩 완료: ${list.length}개 파트, 구속조건 ${meta.joints.length}개 결합`);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handleFiles = async (files: FileList | null) => {
@@ -165,6 +239,8 @@ export default function App() {
     setPartList([]);
     setSelectedPart(null);
     setPartScales({});
+    setJoints([]);
+    setGroundedPart(null);
     setImportName("불러온 파일이 없습니다");
     setImportText("—");
     setMessage("초기화 완료");
@@ -260,12 +336,29 @@ export default function App() {
           )}
 
 
+          <button onClick={loadBuiltInAssembly} style={{ border: "1px solid #1769aa", background: "#eef5fb", color: "#1769aa", borderRadius: 10, padding: "9px 10px", fontSize: 12, fontWeight: 600, cursor: "pointer", marginBottom: 12, width: "100%" }}>어셈블리 다시 로딩 (구속조건 결합)</button>
+
           {partList.length > 0 && (
             <div style={{ border: "1px solid #d8e0e8", borderRadius: 10, padding: 10, marginBottom: 12, fontSize: 12 }}>
               <b>어셈블리 파트 목록</b>
               <ul style={{ margin: "6px 0 0", paddingLeft: 18 }}>
                 {partList.map((p, i) => (
-                  <li key={i}>{p.name} — {p.size}</li>
+                  <li key={i}><span style={{ color: p.name === selectedPart ? "#1769aa" : undefined, fontWeight: p.name === selectedPart ? 700 : undefined }}>{p.name}</span> — {p.size}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {joints.length > 0 && (
+            <div style={{ border: "1px solid #d8e0e8", borderRadius: 10, padding: 10, marginBottom: 12, fontSize: 12 }}>
+              <b>구속조건 (원본 조인트 {joints.length}개 결합)</b>
+              {groundedPart && <div style={{ marginTop: 4, color: "#667787" }}>고정: {groundedPart}</div>}
+              <ul style={{ margin: "6px 0 0", paddingLeft: 18, maxHeight: 150, overflowY: "auto" }}>
+                {joints.map((j, i) => (
+                  <li key={i}>
+                    <span style={{ color: "#1769aa" }}>{j.type}</span>{" "}
+                    {j.part2 ? `${j.part1} ↔ ${j.part2}` : j.part1}
+                  </li>
                 ))}
               </ul>
             </div>

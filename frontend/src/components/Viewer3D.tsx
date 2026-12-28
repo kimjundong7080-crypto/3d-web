@@ -82,7 +82,6 @@ export default function Viewer3D({ params, mode, importedObject, viewPreset, onP
         let obj: THREE.Object3D | null = hits[0].object;
         while (obj && obj.parent && obj.parent !== s.modelGroup && !obj.userData?.partName) obj = obj.parent;
         const name = obj?.userData?.partName;
-        console.log('resolved part', name);
         if (name) onPartClickRef.current?.(name);
       }
     }
@@ -176,8 +175,9 @@ export default function Viewer3D({ params, mode, importedObject, viewPreset, onP
   useEffect(() => {
     const st = stateRef.current;
     if (!st.camera || !st.controls) return;
-    const base = mode === "builtin-box" ? Math.max(params.lengthX, params.depthZ, params.heightY) : Math.max(st.fitRadius * 2, 10);
-    const d = Math.max(180, base * 2.2);
+    const d = mode === "builtin-box"
+      ? Math.max(180, Math.max(params.lengthX, params.depthZ, params.heightY) * 2.2)
+      : Math.max(180, st.fitRadius * 2.7);
     const ty = mode === "builtin-box" ? params.heightY / 2 : 0;
     const t = new THREE.Vector3(0, ty, 0);
     st.controls.target.copy(t);

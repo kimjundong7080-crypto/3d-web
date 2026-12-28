@@ -1,0 +1,327 @@
+{
+  "units": "mm",
+  "source": "FreeCAD AssemblyExample.FCStd (original joints solved)",
+  "center": [
+    -209.3,
+    -213.562,
+    648.269
+  ],
+  "parts": [
+    {
+      "name": "BasePin",
+      "file": "BasePin.stl",
+      "center": [
+        -206.517,
+        99.416,
+        414.268
+      ],
+      "size": [
+        20.0,
+        20.0,
+        100.0
+      ],
+      "color": 9417935
+    },
+    {
+      "name": "Base",
+      "file": "Base.stl",
+      "center": [
+        -206.816,
+        64.573,
+        417.268
+      ],
+      "size": [
+        88.277,
+        119.685,
+        106.0
+      ],
+      "color": 8237268
+    },
+    {
+      "name": "Boom",
+      "file": "Boom.stl",
+      "center": [
+        -207.292,
+        -67.783,
+        582.928
+      ],
+      "size": [
+        60.942,
+        203.677,
+        436.32
+      ],
+      "color": 14720893
+    },
+    {
+      "name": "Stick",
+      "file": "Stick.stl",
+      "center": [
+        -208.242,
+        -272.856,
+        818.43
+      ],
+      "size": [
+        31.759,
+        379.799,
+        121.19
+      ],
+      "color": 10209162
+    },
+    {
+      "name": "Bucket",
+      "file": "Bucket.stl",
+      "center": [
+        -209.3,
+        -492.751,
+        881.524
+      ],
+      "size": [
+        103.417,
+        117.577,
+        101.491
+      ],
+      "color": 13215968
+    },
+    {
+      "name": "BucketLink1",
+      "file": "BucketLink1.stl",
+      "center": [
+        -208.915,
+        -418.164,
+        911.34
+      ],
+      "size": [
+        30.291,
+        62.912,
+        26.779
+      ],
+      "color": 15124858
+    },
+    {
+      "name": "BucketLink2",
+      "file": "BucketLink2.stl",
+      "center": [
+        -208.876,
+        -409.085,
+        888.241
+      ],
+      "size": [
+        48.212,
+        47.158,
+        72.977
+      ],
+      "color": 14266986
+    },
+    {
+      "name": "BoomCylinderOuter",
+      "file": "BoomCylinderOuter.stl",
+      "center": [
+        -206.693,
+        32.876,
+        532.596
+      ],
+      "size": [
+        30.139,
+        87.13,
+        177.737
+      ],
+      "color": 8242372
+    },
+    {
+      "name": "BoomCylinderInner",
+      "file": "BoomCylinderInner.stl",
+      "center": [
+        -207.05,
+        13.383,
+        577.081
+      ],
+      "size": [
+        15.111,
+        81.953,
+        177.269
+      ],
+      "color": 7320499
+    },
+    {
+      "name": "StickCylinderOuter",
+      "file": "StickCylinderOuter.stl",
+      "center": [
+        -207.186,
+        -61.108,
+        621.055
+      ],
+      "size": [
+        30.139,
+        62.362,
+        184.024
+      ],
+      "color": 12044154
+    },
+    {
+      "name": "StickCylinderInner",
+      "file": "StickCylinderInner.stl",
+      "center": [
+        -207.423,
+        -79.875,
+        690.665
+      ],
+      "size": [
+        15.111,
+        56.369,
+        184.341
+      ],
+      "color": 11124078
+    },
+    {
+      "name": "BucketCylinderOuter",
+      "file": "BucketCylinderOuter.stl",
+      "center": [
+        -207.656,
+        -222.041,
+        847.3
+      ],
+      "size": [
+        15.092,
+        171.124,
+        78.826
+      ],
+      "color": 14916250
+    },
+    {
+      "name": "BucketCylinderInner",
+      "file": "BucketCylinderInner.stl",
+      "center": [
+        -208.807,
+        -317.214,
+        887.182
+      ],
+      "size": [
+        15.083,
+        173.194,
+        77.094
+      ],
+      "color": 14257292
+    }
+  ],
+  "joints": [
+    {
+      "name": "GroundedJoint",
+      "type": "Grounded",
+      "part1": "BasePin",
+      "part2": null
+    },
+    {
+      "name": "Revolute",
+      "type": "Revolute",
+      "part1": "BasePin",
+      "part2": "Base",
+      "suppressed": false
+    },
+    {
+      "name": "Revolute001",
+      "type": "Revolute",
+      "part1": "Boom",
+      "part2": "Base",
+      "suppressed": false
+    },
+    {
+      "name": "Revolute002",
+      "type": "Revolute",
+      "part1": "BoomCylinderOuter",
+      "part2": "Base",
+      "suppressed": false
+    },
+    {
+      "name": "Slider",
+      "type": "Slider",
+      "part1": "BoomCylinderInner",
+      "part2": "BoomCylinderOuter",
+      "suppressed": false
+    },
+    {
+      "name": "Cylindrical",
+      "type": "Cylindrical",
+      "part1": "BoomCylinderInner",
+      "part2": "Boom",
+      "suppressed": false
+    },
+    {
+      "name": "Revolute003",
+      "type": "Revolute",
+      "part1": "StickCylinderOuter",
+      "part2": "Boom",
+      "suppressed": false
+    },
+    {
+      "name": "Slider001",
+      "type": "Slider",
+      "part1": "StickCylinderInner",
+      "part2": "StickCylinderOuter",
+      "suppressed": false
+    },
+    {
+      "name": "Revolute004",
+      "type": "Revolute",
+      "part1": "Stick",
+      "part2": "Boom",
+      "suppressed": false
+    },
+    {
+      "name": "Cylindrical001",
+      "type": "Cylindrical",
+      "part1": "Stick",
+      "part2": "StickCylinderInner",
+      "suppressed": false
+    },
+    {
+      "name": "Revolute005",
+      "type": "Revolute",
+      "part1": "BucketCylinderOuter",
+      "part2": "Stick",
+      "suppressed": false
+    },
+    {
+      "name": "Slider002",
+      "type": "Slider",
+      "part1": "BucketCylinderInner",
+      "part2": "BucketCylinderOuter",
+      "suppressed": false
+    },
+    {
+      "name": "Revolute006",
+      "type": "Revolute",
+      "part1": "BucketLink2",
+      "part2": "Stick",
+      "suppressed": false
+    },
+    {
+      "name": "Revolute007",
+      "type": "Revolute",
+      "part1": "Bucket",
+      "part2": "Stick",
+      "suppressed": false
+    },
+    {
+      "name": "Revolute008",
+      "type": "Revolute",
+      "part1": "BucketLink1",
+      "part2": "Bucket",
+      "suppressed": false
+    },
+    {
+      "name": "Cylindrical002",
+      "type": "Cylindrical",
+      "part1": "BucketLink1",
+      "part2": "BucketLink2",
+      "suppressed": false
+    },
+    {
+      "name": "Cylindrical003",
+      "type": "Cylindrical",
+      "part1": "BucketCylinderInner",
+      "part2": "BucketLink2",
+      "suppressed": false
+    }
+  ],
+  "grounded": "BasePin"
+}
